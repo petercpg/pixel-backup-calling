@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Backup Calling</string>
+
+    <string name="section_status">Status</string>
+    <string name="status_shizuku_running_granted">Shizuku: running, permission granted</string>
+    <string name="status_shizuku_running_denied">Shizuku: running, permission not granted</string>
+    <string name="status_shizuku_not_running">Shizuku: not running. Start Shizuku first, then reopen this app.</string>
+    <string name="status_phone_permission_granted">Phone permission: granted</string>
+    <string name="status_phone_permission_denied">Phone permission: not granted (needed to list SIMs)</string>
+    <string name="button_grant_shizuku">Grant Shizuku permission</string>
+    <string name="button_grant_phone">Grant phone permission</string>
+    <string name="button_refresh">Refresh</string>
+
+    <string name="section_prerequisites">Before you rely on this</string>
+    <string name="prereq_automatic_data_switching">Turn on Automatic data switching in Settings → Network &amp; internet → SIMs. Android ties the cross-SIM calling user flag to that switch; this app does not change it for you.</string>
+    <string name="prereq_wifi_calling">Wi-Fi Calling must be on for the calling SIM. This app only applies CarrierConfig flags and the cross-SIM user flag; it does not enable Wi-Fi Calling.</string>
+    <string name="prereq_data_cost">Cost warning: with Automatic data switching on, the phone may use mobile data on the other SIM. Abroad, keep Chunghwa data roaming OFF.</string>
+    <string name="prereq_tailscale">Tailscale blocks cross-SIM IMS unless com.google.android.iwlan is excluded in Tailscale → App split tunneling (verified 2026-12-24). Check the exclusion before travelling.</string>
+    <string name="prereq_session_only">CarrierConfig overrides are session-only on Android 16 QPR2 and later. They are reapplied when Shizuku starts, when this app opens, and when subscriptions change. After a reboot, start Shizuku.</string>
+
+    <string name="section_sims">SIMs</string>
+    <string name="sim_slot">Slot %1$d</string>
+    <string name="sim_config_values">carrier_cross_sim_ims_available: %1$s\nenable_cross_sim_calling_on_opportunistic_data: %2$s</string>
+    <string name="value_on">on</string>
+    <string name="value_off">off</string>
+    <string name="sim_desired_state">Backup Calling desired state</string>
+    <string name="sims_empty">No active SIMs found. Grant the phone permission and make sure both SIMs are enabled.</string>
+
+    <string name="section_repair">Repair disabled card</string>
+    <string name="repair_description">A removable eUICC card (for example eSTK.me) disabled in Android Settings can get stuck: the subscription database says UICC applications are disabled while the profile on the card is enabled, and Settings cannot re-enable it. The repair button writes the flag back to enabled through Shizuku. It never clears telephony data.</string>
+    <string name="repair_none">No stuck subscriptions detected.</string>
+    <string name="repair_button">Repair</string>
+    <string name="repair_stuck_sim">%1$s (slot %2$d): UICC applications disabled</string>
+
+    <string name="result_applying">Applying…</string>
+    <string name="result_applied">Applied. CarrierConfig and user flag set.</string>
+    <string name="result_partial">Partial: CarrierConfig applied, but the cross-SIM user flag could not be set. Desired state was saved; reapply will retry the flag. Check Automatic data switching.</string>
+    <string name="result_failed">Failed: %1$s</string>
+    <string name="result_repair_ok">Repair done. Try enabling the SIM in Settings now.</string>
+    <string name="result_repair_failed">Repair failed: %1$s</string>
+    <string name="result_shizuku_required">Shizuku permission is required first.</string>
+</resources>

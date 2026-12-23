@@ -1,0 +1,278 @@
+/*
+ * Pixel Backup Calling
+ * Privileged instrumentation broker, started through Shizuku shell
+ * permission delegation. Adapted from the Essentials Backup Calling
+ * implementation (local commit b6707ab, MIT), which itself reuses the
+ * CarrierConfigModifier broker Essentials ships for SIM names.
+ *
+ * Two actions:
+ *  - ACTION_APPLY_BACKUP_CALLING: CarrierConfig override for the two
+ *    cross-SIM booleans plus the cross-SIM calling user flag.
+ *  - ACTION_REPAIR_DISABLED_CARD: write areUiccApplicationsEnabled
+ *    back to true for one subscription (removable eUICC stuck-disabled
+ *    bug). Never clears telephony data.
+ */
+
+package local.pixelbackupcalling
+
+import android.app.Activity
+import android.app.IActivityManager
+import android.app.Instrumentation
+import android.content.Context
+import android.os.Bundle
+import android.os.IBinder
+import android.os.PersistableBundle
+import android.os.Process
+import android.telephony.CarrierConfigManager
+import android.telephony.SubscriptionManager
+import android.util.Log
+import org.lsposed.hiddenapibypass.HiddenApiBypass
+import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
+
+class PrivilegedBroker : Instrumentation() {
+    override fun onCreate(arguments: Bundle?) {
+        try {
+            HiddenApiBypass.setHiddenApiExemptions("")
+        } catch (_: Throwable) {
+        }
+        super.onCreate(arguments)
+        val result = Bundle()
+        if (arguments == null) {
+            result.putBoolean(BUNDLE_RESULT, false)
+            result.putString(BUNDLE_RESULT_MSG, "Arguments bundle is null")
+            finish(Activity.RESULT_CANCELED, result)
+            return
+        }
+
+        var index = 0
+        val maxRetries = 50
+        while (!Shizuku.pingBinder()) {
+            index++
+            try {
+                Thread.sleep(100)
+            } catch (_: InterruptedException) {
+                break
+            }
+            if (index >= maxRetries) {
+                break
+            }
+        }
+
+        if (index >= maxRetries) {
+            result.putBoolean(BUNDLE_RESULT, false)
+            result.putString(BUNDLE_RESULT_MSG, "Shizuku binder not ready")
+            finish(Activity.RESULT_OK, result)
+            return
+        }
+
+        try {
+            when (arguments.getString(BUNDLE_ACTION)) {
+                ACTION_REPAIR_DISABLED_CARD -> {
+                    repairDisabledCard(arguments)
+                    result.putBoolean(BUNDLE_RESULT, true)
+                    result.putBoolean(BUNDLE_CROSS_SIM_RESULT, true)
+                }
+                else -> {
+                    val warning = applyBackupCalling(arguments)
+                    result.putBoolean(BUNDLE_RESULT, true)
+                    result.putBoolean(BUNDLE_CROSS_SIM_RESULT, warning == null)
+                    if (warning != null) {
+                        result.putString(BUNDLE_RESULT_MSG, warning)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Broker action failed", t)
+            result.putBoolean(BUNDLE_RESULT, false)
+            result.putBoolean(BUNDLE_CROSS_SIM_RESULT, false)
+            result.putString(
+                BUNDLE_RESULT_MSG,
+                unwrap(t).message ?: unwrap(t).javaClass.simpleName,
+            )
+        }
+        finish(Activity.RESULT_OK, result)
+    }
+
+    /**
+     * Applies the CarrierConfig override and the cross-SIM calling user
+     * flag for one SIM. Returns a warning when the config was applied
+     * but the user flag could not be set, or null on full success.
+     * Disabling writes explicit false values, never a null bundle, so
+     * unrelated overrides (for example a SIM name) survive the merge.
+     */
+    @Throws(Exception::class)
+    private fun applyBackupCalling(arguments: Bundle): String? =
+        withShellDelegation {
+            val cm = context.getSystemService(CarrierConfigManager::class.java)
+            val subId = arguments.getInt(BUNDLE_SELECT_SIM_ID, -1)
+            require(subId != -1) { "Missing subId" }
+            val enabled = arguments.getBoolean(BUNDLE_SET_CROSS_SIM_CALLING, false)
+
+            val values = PersistableBundle().apply {
+                putBoolean(
+                    CarrierConfigManager.KEY_CARRIER_CROSS_SIM_IMS_AVAILABLE_BOOL,
+                    enabled,
+                )
+                putBoolean(
+                    CarrierConfigManager.KEY_ENABLE_CROSS_SIM_CALLING_ON_OPPORTUNISTIC_DATA_BOOL,
+                    enabled,
+                )
+                putString(
+                    CarrierConfigManager.KEY_CARRIER_CONFIG_VERSION_STRING,
+                    System.currentTimeMillis().toString(),
+                )
+            }
+
+            try {
+                cm.javaClass
+                    .getMethod(
+                        "overrideConfig",
+                        Int::class.javaPrimitiveType,
+                        PersistableBundle::class.java,
+                        Boolean::class.javaPrimitiveType,
+                    ).invoke(cm, subId, values, false)
+            } catch (_: NoSuchMethodException) {
+                cm.javaClass
+                    .getMethod(
+                        "overrideConfig",
+                        Int::class.javaPrimitiveType,
+                        PersistableBundle::class.java,
+                    ).invoke(cm, subId, values)
+            }
+
+            // Set the user flag only after the CarrierConfig override, so
+            // the platform availability check sees cross-SIM IMS as
+            // available (or, when disabling, the flag is cleared last).
+            if (!setCrossSimCallingEnabled(subId, enabled)) {
+                return@withShellDelegation "CarrierConfig applied, but setting " +
+                    "the cross-SIM calling user flag failed"
+            }
+            null
+        }
+
+    /**
+     * Writes areUiccApplicationsEnabled=true for one subscription under
+     * the shell delegation. SubscriptionManager.setUiccApplicationsEnabled
+     * is a system API requiring MODIFY_PHONE_STATE, which the shell
+     * identity holds (CTS adopts shell permission identity for exactly
+     * this). The cmd phone enable-physical-subscription shell command
+     * cannot do this: it is restricted to root on non-user builds.
+     */
+    @Throws(Exception::class)
+    private fun repairDisabledCard(arguments: Bundle) {
+        withShellDelegation {
+            val sm = context.getSystemService(SubscriptionManager::class.java)
+            val subId = arguments.getInt(BUNDLE_SELECT_SIM_ID, -1)
+            require(subId != -1) { "Missing subId" }
+            sm.javaClass
+                .getMethod(
+                    "setUiccApplicationsEnabled",
+                    Int::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                ).invoke(sm, subId, true)
+        }
+    }
+
+    /**
+     * Sets the per-subscription cross-SIM calling user flag under the
+     * shell permission delegation. ImsMmTelManager.setCrossSimCallingEnabled
+     * is a system API and not part of the public SDK, so it is called
+     * reflectively (HiddenApiBypass exemptions are set in onCreate),
+     * with the hidden ITelephony service as a fallback.
+     */
+    private fun setCrossSimCallingEnabled(
+        subId: Int,
+        enabled: Boolean,
+    ): Boolean {
+        try {
+            val imsManager = context.getSystemService(Context.TELEPHONY_IMS_SERVICE)
+            if (imsManager != null) {
+                val mmTelManager =
+                    imsManager.javaClass
+                        .getMethod("getImsMmTelManager", Int::class.javaPrimitiveType)
+                        .invoke(imsManager, subId)
+                if (mmTelManager != null) {
+                    mmTelManager.javaClass
+                        .getMethod("setCrossSimCallingEnabled", Boolean::class.javaPrimitiveType)
+                        .invoke(mmTelManager, enabled)
+                    return true
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "ImsMmTelManager cross-SIM set failed, trying ITelephony", unwrap(t))
+        }
+
+        return try {
+            val binder =
+                SystemServiceHelper.getSystemService("phone")
+                    ?: return false
+            val stubClass = Class.forName("com.android.internal.telephony.ITelephony\$Stub")
+            val telephony =
+                stubClass
+                    .getMethod("asInterface", IBinder::class.java)
+                    .invoke(null, binder)
+                    ?: return false
+            telephony.javaClass
+                .getMethod(
+                    "setCrossSimCallingEnabled",
+                    Int::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                ).invoke(telephony, subId, enabled)
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to set cross-SIM calling user flag", unwrap(t))
+            false
+        }
+    }
+
+    private fun <T> withShellDelegation(block: () -> T): T {
+        val binder =
+            SystemServiceHelper.getSystemService(Context.ACTIVITY_SERVICE)
+                ?: throw IllegalStateException("Activity service binder not found")
+        val am = IActivityManager.Stub.asInterface(ShizukuBinderWrapper(binder))
+        am.startDelegateShellPermissionIdentity(Process.myUid(), null)
+        try {
+            return block()
+        } finally {
+            try {
+                am.stopDelegateShellPermissionIdentity()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun unwrap(t: Throwable): Throwable =
+        (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+
+    companion object {
+        private const val TAG = "PrivilegedBroker"
+
+        const val BUNDLE_ACTION = "action"
+        const val ACTION_APPLY_BACKUP_CALLING = "apply_backup_calling"
+        const val ACTION_REPAIR_DISABLED_CARD = "repair_disabled_card"
+
+        const val BUNDLE_SELECT_SIM_ID = "select_sim_id"
+        const val BUNDLE_SET_CROSS_SIM_CALLING = "set_cross_sim_calling"
+        const val BUNDLE_RESULT = "result"
+        const val BUNDLE_CROSS_SIM_RESULT = "cross_sim_result"
+        const val BUNDLE_RESULT_MSG = "result_msg"
+
+        fun buildApplyBundle(
+            subId: Int,
+            enabled: Boolean,
+        ): Bundle =
+            Bundle().apply {
+                putString(BUNDLE_ACTION, ACTION_APPLY_BACKUP_CALLING)
+                putInt(BUNDLE_SELECT_SIM_ID, subId)
+                putBoolean(BUNDLE_SET_CROSS_SIM_CALLING, enabled)
+            }
+
+        fun buildRepairBundle(subId: Int): Bundle =
+            Bundle().apply {
+                putString(BUNDLE_ACTION, ACTION_REPAIR_DISABLED_CARD)
+                putInt(BUNDLE_SELECT_SIM_ID, subId)
+            }
+    }
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Backup Calling</string>
+
+    <string name="section_status">狀態</string>
+    <string name="status_shizuku_running_granted">Shizuku：執行中，已授權</string>
+    <string name="status_shizuku_running_denied">Shizuku：執行中，尚未授權</string>
+    <string name="status_shizuku_not_running">Shizuku：未執行。先啟動 Shizuku，再重新開啟這個 App。</string>
+    <string name="status_phone_permission_granted">電話權限：已授權</string>
+    <string name="status_phone_permission_denied">電話權限：未授權（列出 SIM 需要）</string>
+    <string name="button_grant_shizuku">授權 Shizuku</string>
+    <string name="button_grant_phone">授權電話權限</string>
+    <string name="button_refresh">重新整理</string>
+
+    <string name="section_prerequisites">使用前確認</string>
+    <string name="prereq_automatic_data_switching">到「設定 → 網路和網際網路 → SIM 卡」開啟「自動切換行動數據」。Android 把 cross-SIM 通話使用者旗標綁在這個開關上，這個 App 不會替你改它。</string>
+    <string name="prereq_wifi_calling">通話那張 SIM 的 Wi-Fi 通話要先開著。這個 App 只套 CarrierConfig 旗標和 cross-SIM 使用者旗標，不代開 Wi-Fi 通話。</string>
+    <string name="prereq_data_cost">費用警告：自動切換行動數據開啟後，手機可能改用另一張卡的行動數據。出國時中華電信數據漫遊一律保持關閉。</string>
+    <string name="prereq_tailscale">Tailscale 會擋 cross-SIM IMS，必須在 Tailscale 的 App split tunneling 排除 com.google.android.iwlan（2026-12-24 實證）。出國前確認排除設定還在。</string>
+    <string name="prereq_session_only">Android 16 QPR2 之後 CarrierConfig override 只存活於本次開機。Shizuku 啟動、開啟這個 App、subscription 變更時會自動重套。重開機後記得啟動 Shizuku。</string>
+
+    <string name="section_sims">SIM 卡</string>
+    <string name="sim_slot">卡槽 %1$d</string>
+    <string name="sim_config_values">carrier_cross_sim_ims_available：%1$s\nenable_cross_sim_calling_on_opportunistic_data：%2$s</string>
+    <string name="value_on">開</string>
+    <string name="value_off">關</string>
+    <string name="sim_desired_state">Backup Calling 期望狀態</string>
+    <string name="sims_empty">找不到啟用中的 SIM。請授權電話權限，並確認兩張卡都已啟用。</string>
+
+    <string name="section_repair">修復停用卡</string>
+    <string name="repair_description">removable eUICC 卡（例如 eSTK.me）在 Android 設定停用後可能卡住：subscription 資料庫說 UICC applications 已停用，卡上 profile 其實是啟用的，設定頁面無法重新啟用。修復按鈕經 Shizuku 把旗標寫回啟用，絕不清除電話資料。</string>
+    <string name="repair_none">沒有偵測到卡住的 subscription。</string>
+    <string name="repair_button">修復</string>
+    <string name="repair_stuck_sim">%1$s（卡槽 %2$d）：UICC applications 已停用</string>
+
+    <string name="result_applying">套用中…</string>
+    <string name="result_applied">已套用。CarrierConfig 與使用者旗標都設定完成。</string>
+    <string name="result_partial">部分完成：CarrierConfig 已套用，但 cross-SIM 使用者旗標設定失敗。期望狀態已保存，重套時會再試旗標。請檢查自動切換行動數據。</string>
+    <string name="result_failed">失敗：%1$s</string>
+    <string name="result_repair_ok">修復完成。現在去設定頁面啟用這張 SIM。</string>
+    <string name="result_repair_failed">修復失敗：%1$s</string>
+    <string name="result_shizuku_required">需要先授權 Shizuku。</string>
+</resources>
