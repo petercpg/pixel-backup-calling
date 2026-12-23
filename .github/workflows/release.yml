@@ -1,0 +1,153 @@
+name: Release
+
+# Push a clean version tag to make a release, for example:
+#   git tag v0.1.0 && git push origin v0.1.0
+# The tag must be exactly vX.Y.Z: Essentials App Updates compares the
+# tag against the APK versionName and misreads suffixes such as
+# -beta.3, so prerelease-style tags are rejected here.
+# The job builds one signed APK, makes SBOMs, attests them, and
+# uploads everything to the release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: Build, attest and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Validate tag and signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PIXEL_BACKUP_CALLING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PIXEL_BACKUP_CALLING_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PIXEL_BACKUP_CALLING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PIXEL_BACKUP_CALLING_KEY_PASSWORD }}
+        run: |
+          if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag $GITHUB_REF_NAME is not a clean vX.Y.Z tag."
+            exit 1
+          fi
+          # A release signed with a throwaway key cannot be updated by
+          # Essentials App Updates, so missing secrets fail the release
+          # instead of falling back to a dev key.
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "$(eval "printf '%s' \"\$$name\"")" ]; then
+              echo "::error::Missing signing secret for $name."
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 21 (LTS)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.5.0"
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PIXEL_BACKUP_CALLING_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pixel-backup-calling.p12"
+          echo "PIXEL_BACKUP_CALLING_KEYSTORE=$RUNNER_TEMP/pixel-backup-calling.p12" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest
+
+      - name: Build signed release APK
+        env:
+          PIXEL_BACKUP_CALLING_KEYSTORE_PASSWORD: ${{ secrets.PIXEL_BACKUP_CALLING_KEYSTORE_PASSWORD }}
+          PIXEL_BACKUP_CALLING_KEY_ALIAS: ${{ secrets.PIXEL_BACKUP_CALLING_KEY_ALIAS }}
+          PIXEL_BACKUP_CALLING_KEY_PASSWORD: ${{ secrets.PIXEL_BACKUP_CALLING_KEY_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease \
+            -PversionName="${GITHUB_REF_NAME#v}" \
+            -PversionCode="$(git rev-list --count HEAD)"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk \
+            "dist/PixelBackupCalling-${GITHUB_REF_NAME}.apk"
+          cd dist && sha256sum "PixelBackupCalling-${GITHUB_REF_NAME}.apk" \
+            > "PixelBackupCalling-${GITHUB_REF_NAME}.apk.sha256"
+
+      - name: Make SBOM (CycloneDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: dist/PixelBackupCalling-${{ github.ref_name }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Make SBOM (SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/PixelBackupCalling-${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/PixelBackupCalling-${{ github.ref_name }}.apk
+
+      - name: Attest SBOM (CycloneDX)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/PixelBackupCalling-${{ github.ref_name }}.apk
+          sbom-path: dist/PixelBackupCalling-${{ github.ref_name }}.cdx.json
+
+      - name: Attest SBOM (SPDX)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/PixelBackupCalling-${{ github.ref_name }}.apk
+          sbom-path: dist/PixelBackupCalling-${{ github.ref_name }}.spdx.json
+
+      - name: Verify attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify "dist/PixelBackupCalling-${GITHUB_REF_NAME}.apk" --repo "$GITHUB_REPOSITORY"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Do not replace assets of a published release. A new build needs a new tag.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::Release $GITHUB_REF_NAME exists. Assets are not replaced."
+            exit 1
+          fi
+          # Release notes come from CHANGELOG.md: the section for this
+          # version, else Unreleased.
+          core="${GITHUB_REF_NAME#v}"
+          awk -v h="## $core" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            awk '$0=="## Unreleased"{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          fi
+          if [ ! -s notes.md ]; then echo "Pixel Backup Calling $GITHUB_REF_NAME" > notes.md; fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Pixel Backup Calling $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --verify-tag
