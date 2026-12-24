@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PixelBackupCalling"
 include(":app")
+include(":stub")

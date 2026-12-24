@@ -82,6 +82,7 @@ android {
 }
 
 dependencies {
+    compileOnly(project(":stub"))
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)
