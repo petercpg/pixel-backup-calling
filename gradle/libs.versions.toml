@@ -1,10 +1,10 @@
 [versions]
 # Versions match the Essentials clone this code was extracted from
-# (agp 9.3.1 / kotlin 2.4.10 / shizuku 13.1.5 / hiddenapibypass 6.1),
+# (agp 9.3.1 / shizuku 13.1.5 / hiddenapibypass 6.1); AGP 9 has
+# built-in Kotlin, so no kotlin-android plugin (it fails the build),
 # so the broker code compiles against the same toolchain it was
 # type-checked with.
 agp = "9.3.1"
-kotlin = "2.4.10"
 shizuku = "13.1.5"
 hiddenapibypass = "6.1"
 junit = "4.13.2"
@@ -17,4 +17,3 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
