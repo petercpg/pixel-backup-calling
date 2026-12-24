@@ -26,7 +26,8 @@ object BackupCallingManager {
     private const val REAPPLY_MIN_INTERVAL_MS = 5_000L
 
     private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Lazy so unit tests can load this object without an Android runtime.
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     @Volatile
     private var isSubscriptionListenerRegistered = false
