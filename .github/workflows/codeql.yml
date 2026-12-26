@@ -71,7 +71,10 @@ jobs:
 
       - name: Build debug APK
         if: matrix.build-mode == 'manual'
-        run: gradle :app:assembleDebug
+        # Clean + no build cache + in-process Kotlin compiler, so
+        # CodeQL's tracer actually observes compilation instead of
+        # restored/up-to-date outputs.
+        run: gradle clean :app:assembleDebug --no-build-cache -Pkotlin.compiler.execution.strategy=in-process
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
