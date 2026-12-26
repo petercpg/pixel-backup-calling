@@ -22,10 +22,11 @@ val appVersionCode: Int =
 val keystoreFile: String? = System.getenv("PIXEL_BACKUP_CALLING_KEYSTORE")?.takeIf { it.isNotBlank() }
 val keystorePassword: String? =
     System.getenv("PIXEL_BACKUP_CALLING_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
-val keyAlias: String? = System.getenv("PIXEL_BACKUP_CALLING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
-val keyPassword: String? = System.getenv("PIXEL_BACKUP_CALLING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias: String? = System.getenv("PIXEL_BACKUP_CALLING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword: String? =
+    System.getenv("PIXEL_BACKUP_CALLING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
 val hasReleaseKey =
-    keystoreFile != null && keystorePassword != null && keyAlias != null && keyPassword != null
+    keystoreFile != null && keystorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
 android {
     namespace = "local.pixelbackupcalling"
@@ -46,8 +47,10 @@ android {
             create("release") {
                 storeFile = File(keystoreFile!!)
                 storePassword = keystorePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+                // Distinct names: inside this block, keyAlias/keyPassword
+                // would resolve to the SigningConfig receiver (null).
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
