@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.10
+
+- Repair also calls SubscriptionManager.setSubscriptionEnabled
+  (the API Settings uses) and reports its return value.
+
 ## 0.1.9
 
 - Broker accepts string int arguments (adb am instrument).

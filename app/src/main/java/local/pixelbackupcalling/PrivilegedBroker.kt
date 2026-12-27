@@ -80,7 +80,8 @@ class PrivilegedBroker : Instrumentation() {
                     result.putBoolean(BUNDLE_CROSS_SIM_RESULT, true)
                 }
                 ACTION_REPAIR_DISABLED_CARD -> {
-                    repairDisabledCard(arguments)
+                    val detail = repairDisabledCard(arguments)
+                    result.putString(BUNDLE_RESULT_MSG, detail)
                     result.putBoolean(BUNDLE_RESULT, true)
                     result.putBoolean(BUNDLE_CROSS_SIM_RESULT, true)
                 }
@@ -222,7 +223,7 @@ class PrivilegedBroker : Instrumentation() {
             }.toTypedArray()
         }
 
-    private fun repairDisabledCard(arguments: Bundle) {
+    private fun repairDisabledCard(arguments: Bundle): String =
         withShellDelegation {
             val sm = context.getSystemService(SubscriptionManager::class.java)
             val subId = arguments.intArg(BUNDLE_SELECT_SIM_ID)
@@ -250,6 +251,18 @@ class PrivilegedBroker : Instrumentation() {
                         .invoke(euicc, cardId)
                 }.getOrNull() ?: euicc
             }
+            // Settings enables subscriptions through this system
+            // API; EuiccManager switch alone returned error 2.
+            val setEnabled =
+                runCatching {
+                    sm.javaClass
+                        .getDeclaredMethod(
+                            "setSubscriptionEnabled",
+                            Int::class.javaPrimitiveType,
+                            Boolean::class.javaPrimitiveType,
+                        ).apply { isAccessible = true }
+                        .invoke(sm, subId, true) as? Boolean
+                }.getOrElse { "error: ${unwrap(it).message}" }
             if (euicc != null) {
                 val callback = PendingIntent.getBroadcast(
                     context,
@@ -264,8 +277,8 @@ class PrivilegedBroker : Instrumentation() {
                         PendingIntent::class.java,
                     ).invoke(euicc, subId, callback)
             }
+            "setSubscriptionEnabled=$setEnabled"
         }
-    }
 
     /**
      * Sets the per-subscription cross-SIM calling user flag under the
