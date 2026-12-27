@@ -29,9 +29,9 @@
 
     <string name="section_repair">修復停用卡</string>
     <string name="repair_description">removable eUICC 卡（例如 eSTK.me）在 Android 設定停用後可能卡住：subscription 資料庫說 UICC applications 已停用，卡上 profile 其實是啟用的，設定頁面無法重新啟用。修復按鈕經 Shizuku 把旗標寫回啟用，絕不清除電話資料。</string>
-    <string name="repair_none">沒有偵測到卡住的 subscription。</string>
+    <string name="repair_none">沒有偵測到修復候選。</string>
     <string name="repair_button">修復</string>
-    <string name="repair_stuck_sim">%1$s（卡槽 %2$d）：UICC applications 已停用</string>
+    <string name="repair_stuck_sim">%1$s（卡槽 %2$d）：未啟用；修復會把 UICC applications 寫回啟用</string>
 
     <string name="result_applying">套用中…</string>
     <string name="result_applied">已套用。CarrierConfig 與使用者旗標都設定完成。</string>

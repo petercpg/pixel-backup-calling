@@ -29,9 +29,9 @@
 
     <string name="section_repair">Repair disabled card</string>
     <string name="repair_description">A removable eUICC card (for example eSTK.me) disabled in Android Settings can get stuck: the subscription database says UICC applications are disabled while the profile on the card is enabled, and Settings cannot re-enable it. The repair button writes the flag back to enabled through Shizuku. It never clears telephony data.</string>
-    <string name="repair_none">No stuck subscriptions detected.</string>
+    <string name="repair_none">No repair candidates detected.</string>
     <string name="repair_button">Repair</string>
-    <string name="repair_stuck_sim">%1$s (slot %2$d): UICC applications disabled</string>
+    <string name="repair_stuck_sim">%1$s (slot %2$d): not active; repair writes UICC applications enabled</string>
 
     <string name="result_applying">Applying…</string>
     <string name="result_applied">Applied. CarrierConfig and user flag set.</string>

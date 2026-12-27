@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Repair detection: also list inactive removable-eUICC profiles
+  as candidates. Disabling in Settings can leave
+  areUiccApplicationsEnabled=1 with simSlotIndex=-1, which
+  flag-only detection missed (field test 2026-12-27).
+
 ## 0.1.1
 
 - Fix broker launch failing with NoSuchMethodError on

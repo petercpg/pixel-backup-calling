@@ -94,7 +94,17 @@ object SimRepository {
                 emptyList()
             }
         return all
-            .filter { areUiccApplicationsEnabled(it) == false }
+            .filter { info ->
+                // Field evidence 2026-12-27: disabling a removable
+                // eUICC profile in Settings left
+                // areUiccApplicationsEnabled=1 and only cleared
+                // simSlotIndex to -1, so flag-only detection missed
+                // it. Inactive profiles on the card look the same,
+                // so list them all as repair candidates and let the
+                // user pick; repair only writes the flag to true.
+                areUiccApplicationsEnabled(info) == false ||
+                    (isRemovableEmbedded(info) && info.simSlotIndex < 0)
+            }
             .map { info ->
                 StuckSubscription(
                     subId = info.subscriptionId,
@@ -105,6 +115,16 @@ object SimRepository {
                 )
             }
     }
+
+    private fun isRemovableEmbedded(info: SubscriptionInfo): Boolean =
+        try {
+            info.javaClass
+                .getMethod("isRemovableEmbedded")
+                .invoke(info) as? Boolean ?: false
+        } catch (t: Throwable) {
+            Log.w(TAG, "isRemovableEmbedded read failed", t)
+            false
+        }
 
     private fun areUiccApplicationsEnabled(info: SubscriptionInfo): Boolean? =
         try {
