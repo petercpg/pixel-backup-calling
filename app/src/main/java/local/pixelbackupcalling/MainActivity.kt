@@ -219,15 +219,15 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Parses subId|slot|removable|uiccEnabled|name from the broker. */
+    /** Parses subId|slot|onlyNtn|uiccEnabled|name from the broker. */
     private fun parseCandidate(line: String): StuckSubscription? {
         val parts = line.split("|", limit = 5)
         if (parts.size < 5) return null
         val subId = parts[0].toIntOrNull() ?: return null
         val slot = parts[1].toIntOrNull() ?: return null
-        val removable = parts[2] == "1"
+        val onlyNtn = parts[2] == "1"
         val uiccEnabled = parts[3]
-        if (uiccEnabled != "0" && !(removable && slot < 0)) return null
+        if (uiccEnabled != "0" && !(slot < 0 && !onlyNtn)) return null
         return StuckSubscription(subId, slot, parts[4])
     }
 

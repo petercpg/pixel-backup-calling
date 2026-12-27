@@ -174,7 +174,7 @@ class PrivilegedBroker : Instrumentation() {
      * only sees active subscriptions, so a disabled removable-eUICC
      * profile is invisible to the UI process (field test 2026-12-27:
      * repair candidates always empty). Lines are
-     * subId|simSlotIndex|removableEmbedded|uiccEnabled|displayName.
+     * subId|simSlotIndex|onlyNonTerrestrial|uiccEnabled|displayName.
      * No ICCID/IMSI/number is included.
      */
     private fun listSubscriptions(): Array<String> =
@@ -183,11 +183,13 @@ class PrivilegedBroker : Instrumentation() {
             @Suppress("DEPRECATION")
             val all = sm.allSubscriptionInfoList ?: emptyList()
             all.map { info ->
-                val removable =
-                    runCatching {
-                        info.javaClass.getDeclaredMethod("isRemovableEmbedded").apply { isAccessible = true }
-                            .invoke(info) as? Boolean
-                    }.getOrNull() ?: false
+                // SubscriptionInfo has no isRemovableEmbedded (that
+                // is SubscriptionInfoInternal only); a removable
+                // eUICC profile reports isEmbedded=false. Candidate
+                // detection therefore uses slot<0 plus not-satellite.
+                val onlyNtn =
+                    runCatching { info.isOnlyNonTerrestrialNetwork }
+                        .getOrDefault(false)
                 val uiccEnabled =
                     runCatching {
                         info.javaClass.getDeclaredMethod("areUiccApplicationsEnabled").apply { isAccessible = true }
@@ -200,7 +202,7 @@ class PrivilegedBroker : Instrumentation() {
                 listOf(
                     info.subscriptionId.toString(),
                     info.simSlotIndex.toString(),
-                    if (removable) "1" else "0",
+                    if (onlyNtn) "1" else "0",
                     when (uiccEnabled) {
                         true -> "1"
                         false -> "0"

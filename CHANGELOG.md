@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.6
+
+- Repair candidates: slot<0 and not satellite-only.
+  SubscriptionInfo has no isRemovableEmbedded; removable eUICC
+  profiles report isEmbedded=false.
+
 ## 0.1.5
 
 - Fix isRemovableEmbedded/areUiccApplicationsEnabled reflection:
