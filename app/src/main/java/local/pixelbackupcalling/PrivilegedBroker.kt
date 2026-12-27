@@ -185,12 +185,12 @@ class PrivilegedBroker : Instrumentation() {
             all.map { info ->
                 val removable =
                     runCatching {
-                        info.javaClass.getMethod("isRemovableEmbedded")
+                        info.javaClass.getDeclaredMethod("isRemovableEmbedded").apply { isAccessible = true }
                             .invoke(info) as? Boolean
                     }.getOrNull() ?: false
                 val uiccEnabled =
                     runCatching {
-                        info.javaClass.getMethod("areUiccApplicationsEnabled")
+                        info.javaClass.getDeclaredMethod("areUiccApplicationsEnabled").apply { isAccessible = true }
                             .invoke(info) as? Boolean
                     }.getOrNull()
                 val name =

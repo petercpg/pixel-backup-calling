@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.5
+
+- Fix isRemovableEmbedded/areUiccApplicationsEnabled reflection:
+  hidden methods need getDeclaredMethod, getMethod returned
+  false for every subscription (broker diagnostics 2026-12-27).
+
 ## 0.1.4
 
 - Repair section shows broker subscription-list diagnostics

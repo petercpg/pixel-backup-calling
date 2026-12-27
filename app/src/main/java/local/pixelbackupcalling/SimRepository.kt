@@ -119,7 +119,7 @@ object SimRepository {
     private fun isRemovableEmbedded(info: SubscriptionInfo): Boolean =
         try {
             info.javaClass
-                .getMethod("isRemovableEmbedded")
+                .getDeclaredMethod("isRemovableEmbedded").apply { isAccessible = true }
                 .invoke(info) as? Boolean ?: false
         } catch (t: Throwable) {
             Log.w(TAG, "isRemovableEmbedded read failed", t)
@@ -129,7 +129,7 @@ object SimRepository {
     private fun areUiccApplicationsEnabled(info: SubscriptionInfo): Boolean? =
         try {
             info.javaClass
-                .getMethod("areUiccApplicationsEnabled")
+                .getDeclaredMethod("areUiccApplicationsEnabled").apply { isAccessible = true }
                 .invoke(info) as? Boolean
         } catch (t: Throwable) {
             Log.w(TAG, "areUiccApplicationsEnabled read failed", t)
