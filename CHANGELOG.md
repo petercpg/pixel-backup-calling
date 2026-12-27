@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.8
+
+- Repair also calls EuiccManager.switchToSubscription: writing
+  the UICC flag alone left the SIM invisible in Settings.
+  Switch result is shown via broadcast.
+
 ## 0.1.7
 
 - Preserve scroll position across refresh; show results as a

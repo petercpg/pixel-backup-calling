@@ -40,4 +40,5 @@
     <string name="result_repair_ok">Repair done. Try enabling the SIM in Settings now.</string>
     <string name="result_repair_failed">Repair failed: %1$s</string>
     <string name="result_shizuku_required">Shizuku permission is required first.</string>
+    <string name="result_switch_result">Profile switch result: %1$d (detailed %2$d). 0 means enabled.</string>
 </resources>

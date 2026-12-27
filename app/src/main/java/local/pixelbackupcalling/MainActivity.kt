@@ -10,6 +10,10 @@ package local.pixelbackupcalling
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.ViewGroup
@@ -33,8 +37,32 @@ class MainActivity : Activity() {
             runOnUiThread { refresh() }
         }
 
+    private val switchResultReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                // EuiccManager result codes: 0 = OK, 1 = resolvable
+                // error, 2 = error.
+                val code = intent.getIntExtra(
+                    "android.telephony.euicc.extra.EMBEDDED_SUBSCRIPTION_DETAILED_CODE",
+                    -1,
+                )
+                showResult(
+                    getString(R.string.result_switch_result, resultCode, code),
+                )
+                refresh()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        registerReceiver(
+            switchResultReceiver,
+            IntentFilter(PrivilegedBroker.ACTION_SWITCH_RESULT),
+            RECEIVER_NOT_EXPORTED,
+        )
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
 
         content = LinearLayout(this).apply {
@@ -71,6 +99,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(switchResultReceiver)
         Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         super.onDestroy()
     }

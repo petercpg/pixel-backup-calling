@@ -40,4 +40,5 @@
     <string name="result_repair_ok">修復完成。現在去設定頁面啟用這張 SIM。</string>
     <string name="result_repair_failed">修復失敗：%1$s</string>
     <string name="result_shizuku_required">需要先授權 Shizuku。</string>
+    <string name="result_switch_result">Profile 切換結果：%1$d（detailed %2$d），0 表示已啟用。</string>
 </resources>

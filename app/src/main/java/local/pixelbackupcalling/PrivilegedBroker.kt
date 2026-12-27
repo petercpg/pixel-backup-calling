@@ -18,7 +18,9 @@ package local.pixelbackupcalling
 import android.app.Activity
 import android.app.IActivityManager
 import android.app.Instrumentation
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PersistableBundle
@@ -219,11 +221,31 @@ class PrivilegedBroker : Instrumentation() {
             val subId = arguments.getInt(BUNDLE_SELECT_SIM_ID, -1)
             require(subId != -1) { "Missing subId" }
             sm.javaClass
-                .getMethod(
+                .getDeclaredMethod(
                     "setUiccApplicationsEnabled",
                     Int::class.javaPrimitiveType,
                     Boolean::class.javaPrimitiveType,
-                ).invoke(sm, subId, true)
+                ).apply { isAccessible = true }.invoke(sm, subId, true)
+            // Writing the flag alone does not bring the profile back:
+            // field test 2026-12-27, repair reported success but the
+            // SIM stayed invisible in Settings. Also ask the eUICC
+            // to switch to (enable) the subscription. Result arrives
+            // asynchronously via broadcast to the app.
+            val euicc = context.getSystemService(Context.EUICC_SERVICE)
+            if (euicc != null) {
+                val callback = PendingIntent.getBroadcast(
+                    context,
+                    subId,
+                    Intent(ACTION_SWITCH_RESULT).setPackage(context.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                euicc.javaClass
+                    .getMethod(
+                        "switchToSubscription",
+                        Int::class.javaPrimitiveType,
+                        PendingIntent::class.java,
+                    ).invoke(euicc, subId, callback)
+            }
         }
     }
 
@@ -306,6 +328,8 @@ class PrivilegedBroker : Instrumentation() {
         const val ACTION_REPAIR_DISABLED_CARD = "repair_disabled_card"
         const val ACTION_LIST_SUBSCRIPTIONS = "list_subscriptions"
         const val BUNDLE_SUBSCRIPTIONS = "subscriptions"
+        const val ACTION_SWITCH_RESULT =
+            "local.pixelbackupcalling.SWITCH_RESULT"
 
         const val BUNDLE_SELECT_SIM_ID = "select_sim_id"
         const val BUNDLE_SET_CROSS_SIM_CALLING = "set_cross_sim_calling"
