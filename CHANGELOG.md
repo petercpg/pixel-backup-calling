@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix status bar / display cutout overlapping the first lines
+  (edge-to-edge window insets).
+
 ## 0.1.0
 
 - Initial standalone app: per-SIM Backup Calling toggle (both

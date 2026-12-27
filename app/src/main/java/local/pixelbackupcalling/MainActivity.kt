@@ -13,6 +13,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -43,7 +44,22 @@ class MainActivity : Activity() {
             textSize = 15f
             setPadding(0, dp(12), 0, dp(12))
         }
-        setContentView(ScrollView(this).apply { addView(content) })
+        // Target SDK 37 enforces edge-to-edge; without insets the
+        // status bar / display cutout covers the first lines.
+        setContentView(
+            ScrollView(this).apply {
+                addView(content)
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val bars =
+                        insets.getInsets(
+                            WindowInsets.Type.systemBars() or
+                                WindowInsets.Type.displayCutout(),
+                        )
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    insets
+                }
+            },
+        )
     }
 
     override fun onResume() {
