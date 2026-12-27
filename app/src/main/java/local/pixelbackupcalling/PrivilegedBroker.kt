@@ -277,7 +277,24 @@ class PrivilegedBroker : Instrumentation() {
                         PendingIntent::class.java,
                     ).invoke(euicc, subId, callback)
             }
-            "setSubscriptionEnabled=$setEnabled"
+            // DSDS toggle (4636 menu) forces modem re-enumeration;
+            // proven recovery 2026-12-27 for a disabled removable
+            // eUICC profile. switchMultiSimConfig needs
+            // MODIFY_PHONE_STATE, held via shell delegation.
+            val dsds = runCatching {
+                val tm = context.getSystemService(
+                    android.telephony.TelephonyManager::class.java,
+                )
+                val m = tm.javaClass.getDeclaredMethod(
+                    "switchMultiSimConfig",
+                    Int::class.javaPrimitiveType,
+                ).apply { isAccessible = true }
+                m.invoke(tm, 1)
+                Thread.sleep(3000)
+                m.invoke(tm, 2)
+                "toggled"
+            }.getOrElse { "error: ${unwrap(it).message}" }
+            "setSubscriptionEnabled=$setEnabled dsds=$dsds"
         }
 
     /**

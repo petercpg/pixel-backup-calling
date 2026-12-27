@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.1.11
+
+- Repair flow adds a DSDS toggle (switchMultiSimConfig 1 then 2),
+  the recovery proven on 2026-12-27 for a disabled removable
+  eUICC profile. Expect both SIMs to drop briefly; re-enable
+  the other SIM in Settings afterwards if needed.
+
 ## 0.1.10
 
 - Repair also calls SubscriptionManager.setSubscriptionEnabled
