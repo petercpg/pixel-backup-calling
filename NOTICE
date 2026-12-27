@@ -1,0 +1,8 @@
+Pixel Backup Calling
+Copyright (c) 2026 Peter Chen
+
+Portions of this software are derived from Essentials
+(https://github.com/sameerasw/essentials), Copyright (c) sameerasw,
+licensed under the MIT License: the instrumentation broker approach
+for CarrierConfig overrides and the compile-only stub module for
+hidden Android APIs.
