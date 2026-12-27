@@ -25,6 +25,7 @@ data class BrokerResult(
     val isConfigApplied: Boolean,
     val isUserFlagApplied: Boolean,
     val message: String?,
+    val subscriptions: Array<String>? = null,
 ) {
     val isSuccess: Boolean
         get() = isConfigApplied && isUserFlagApplied
@@ -56,6 +57,14 @@ object BrokerClient {
         callback: (BrokerResult) -> Unit,
     ) {
         runBroker(context, PrivilegedBroker.buildRepairBundle(subId), callback)
+    }
+
+    /** Lists all subscriptions via the broker; callback on a background thread. */
+    fun listSubscriptions(
+        context: Context,
+        callback: (BrokerResult) -> Unit,
+    ) {
+        runBroker(context, PrivilegedBroker.buildListBundle(), callback)
     }
 
     /** Blocking variant for reapply paths that already run off the main thread. */
@@ -131,6 +140,8 @@ object BrokerClient {
                 isUserFlagApplied =
                     bundle.getBoolean(PrivilegedBroker.BUNDLE_CROSS_SIM_RESULT, false),
                 message = bundle.getString(PrivilegedBroker.BUNDLE_RESULT_MSG),
+                subscriptions =
+                    bundle.getStringArray(PrivilegedBroker.BUNDLE_SUBSCRIPTIONS),
             )
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to start instrumentation", t)

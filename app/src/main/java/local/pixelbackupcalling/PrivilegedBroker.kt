@@ -69,6 +69,14 @@ class PrivilegedBroker : Instrumentation() {
 
         try {
             when (arguments.getString(BUNDLE_ACTION)) {
+                ACTION_LIST_SUBSCRIPTIONS -> {
+                    result.putStringArray(
+                        BUNDLE_SUBSCRIPTIONS,
+                        listSubscriptions(),
+                    )
+                    result.putBoolean(BUNDLE_RESULT, true)
+                    result.putBoolean(BUNDLE_CROSS_SIM_RESULT, true)
+                }
                 ACTION_REPAIR_DISABLED_CARD -> {
                     repairDisabledCard(arguments)
                     result.putBoolean(BUNDLE_RESULT, true)
@@ -161,6 +169,48 @@ class PrivilegedBroker : Instrumentation() {
      * cannot do this: it is restricted to root on non-user builds.
      */
     @Throws(Exception::class)
+    /**
+     * Lists every subscription under shell delegation. A regular app
+     * only sees active subscriptions, so a disabled removable-eUICC
+     * profile is invisible to the UI process (field test 2026-12-27:
+     * repair candidates always empty). Lines are
+     * subId|simSlotIndex|removableEmbedded|uiccEnabled|displayName.
+     * No ICCID/IMSI/number is included.
+     */
+    private fun listSubscriptions(): Array<String> =
+        withShellDelegation {
+            val sm = context.getSystemService(SubscriptionManager::class.java)
+            @Suppress("DEPRECATION")
+            val all = sm.allSubscriptionInfoList ?: emptyList()
+            all.map { info ->
+                val removable =
+                    runCatching {
+                        info.javaClass.getMethod("isRemovableEmbedded")
+                            .invoke(info) as? Boolean
+                    }.getOrNull() ?: false
+                val uiccEnabled =
+                    runCatching {
+                        info.javaClass.getMethod("areUiccApplicationsEnabled")
+                            .invoke(info) as? Boolean
+                    }.getOrNull()
+                val name =
+                    (info.displayName?.toString()?.takeIf { it.isNotBlank() }
+                        ?: info.carrierName?.toString().orEmpty())
+                        .replace("|", " ")
+                listOf(
+                    info.subscriptionId.toString(),
+                    info.simSlotIndex.toString(),
+                    if (removable) "1" else "0",
+                    when (uiccEnabled) {
+                        true -> "1"
+                        false -> "0"
+                        null -> "?"
+                    },
+                    name,
+                ).joinToString("|")
+            }.toTypedArray()
+        }
+
     private fun repairDisabledCard(arguments: Bundle) {
         withShellDelegation {
             val sm = context.getSystemService(SubscriptionManager::class.java)
@@ -252,6 +302,8 @@ class PrivilegedBroker : Instrumentation() {
         const val BUNDLE_ACTION = "action"
         const val ACTION_APPLY_BACKUP_CALLING = "apply_backup_calling"
         const val ACTION_REPAIR_DISABLED_CARD = "repair_disabled_card"
+        const val ACTION_LIST_SUBSCRIPTIONS = "list_subscriptions"
+        const val BUNDLE_SUBSCRIPTIONS = "subscriptions"
 
         const val BUNDLE_SELECT_SIM_ID = "select_sim_id"
         const val BUNDLE_SET_CROSS_SIM_CALLING = "set_cross_sim_calling"
@@ -267,6 +319,11 @@ class PrivilegedBroker : Instrumentation() {
                 putString(BUNDLE_ACTION, ACTION_APPLY_BACKUP_CALLING)
                 putInt(BUNDLE_SELECT_SIM_ID, subId)
                 putBoolean(BUNDLE_SET_CROSS_SIM_CALLING, enabled)
+            }
+
+        fun buildListBundle(): Bundle =
+            Bundle().apply {
+                putString(BUNDLE_ACTION, ACTION_LIST_SUBSCRIPTIONS)
             }
 
         fun buildRepairBundle(subId: Int): Bundle =

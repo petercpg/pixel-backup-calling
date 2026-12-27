@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.3
+
+- Repair candidates now come from the broker under shell
+  delegation: a regular app only sees active subscriptions, so
+  the disabled profile was invisible to the UI process.
+
 ## 0.1.2
 
 - Repair detection: also list inactive removable-eUICC profiles

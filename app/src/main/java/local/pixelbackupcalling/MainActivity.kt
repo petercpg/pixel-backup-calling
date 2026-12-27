@@ -134,11 +134,26 @@ class MainActivity : Activity() {
 
         addSectionTitle(R.string.section_repair)
         addText(getString(R.string.repair_description))
-        val stuck = if (phoneGranted) SimRepository.stuckSubscriptions(this) else emptyList()
-        if (stuck.isEmpty()) {
-            addText(getString(R.string.repair_none))
-        } else {
-            stuck.forEach { sub -> addRepairRow(sub) }
+        // A regular app only sees active subscriptions; the disabled
+        // profile is visible only under shell delegation, so ask the
+        // broker and render candidates when it answers.
+        val repairContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(repairContainer)
+        val local = if (phoneGranted) SimRepository.stuckSubscriptions(this) else emptyList()
+        renderRepairCandidates(repairContainer, local)
+        if (ShizukuState.isGranted()) {
+            BrokerClient.listSubscriptions(this) { result ->
+                val candidates =
+                    result.subscriptions?.mapNotNull { parseCandidate(it) }
+                        ?: emptyList()
+                runOnUiThread {
+                    if (candidates.isNotEmpty()) {
+                        renderRepairCandidates(repairContainer, candidates)
+                    }
+                }
+            }
         }
 
         if (resultView.parent != null) {
@@ -172,15 +187,49 @@ class MainActivity : Activity() {
         content.addView(toggle)
     }
 
-    private fun addRepairRow(sub: StuckSubscription) {
-        addText(
-            getString(
+    private fun renderRepairCandidates(
+        container: LinearLayout,
+        candidates: List<StuckSubscription>,
+    ) {
+        container.removeAllViews()
+        if (candidates.isEmpty()) {
+            container.addView(TextView(this).apply {
+                text = getString(R.string.repair_none)
+                textSize = 15f
+            })
+        } else {
+            candidates.forEach { sub -> addRepairRow(container, sub) }
+        }
+    }
+
+    /** Parses subId|slot|removable|uiccEnabled|name from the broker. */
+    private fun parseCandidate(line: String): StuckSubscription? {
+        val parts = line.split("|", limit = 5)
+        if (parts.size < 5) return null
+        val subId = parts[0].toIntOrNull() ?: return null
+        val slot = parts[1].toIntOrNull() ?: return null
+        val removable = parts[2] == "1"
+        val uiccEnabled = parts[3]
+        if (uiccEnabled != "0" && !(removable && slot < 0)) return null
+        return StuckSubscription(subId, slot, parts[4])
+    }
+
+    private fun addRepairRow(
+        container: LinearLayout,
+        sub: StuckSubscription,
+    ) {
+        container.addView(TextView(this).apply {
+            text = getString(
                 R.string.repair_stuck_sim,
                 sub.displayName.ifBlank { getString(R.string.sim_slot, sub.simSlotIndex + 1) },
                 sub.simSlotIndex + 1,
-            ),
-        )
-        addButton(R.string.repair_button) { onRepair(sub) }
+            )
+            textSize = 15f
+        })
+        container.addView(Button(this).apply {
+            text = getString(R.string.repair_button)
+            setOnClickListener { onRepair(sub) }
+        })
     }
 
     private fun onToggle(
