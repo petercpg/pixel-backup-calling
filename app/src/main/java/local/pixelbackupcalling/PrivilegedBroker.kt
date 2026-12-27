@@ -116,7 +116,7 @@ class PrivilegedBroker : Instrumentation() {
     private fun applyBackupCalling(arguments: Bundle): String? =
         withShellDelegation {
             val cm = context.getSystemService(CarrierConfigManager::class.java)
-            val subId = arguments.getInt(BUNDLE_SELECT_SIM_ID, -1)
+            val subId = arguments.intArg(BUNDLE_SELECT_SIM_ID)
             require(subId != -1) { "Missing subId" }
             val enabled = arguments.getBoolean(BUNDLE_SET_CROSS_SIM_CALLING, false)
 
@@ -225,7 +225,7 @@ class PrivilegedBroker : Instrumentation() {
     private fun repairDisabledCard(arguments: Bundle) {
         withShellDelegation {
             val sm = context.getSystemService(SubscriptionManager::class.java)
-            val subId = arguments.getInt(BUNDLE_SELECT_SIM_ID, -1)
+            val subId = arguments.intArg(BUNDLE_SELECT_SIM_ID)
             require(subId != -1) { "Missing subId" }
             sm.javaClass
                 .getDeclaredMethod(
@@ -238,7 +238,7 @@ class PrivilegedBroker : Instrumentation() {
             // SIM stayed invisible in Settings. Also ask the eUICC
             // to switch to (enable) the subscription. Result arrives
             // asynchronously via broadcast to the app.
-            val cardId = arguments.getInt(BUNDLE_CARD_ID, -1)
+            val cardId = arguments.intArg(BUNDLE_CARD_ID)
             var euicc = context.getSystemService(Context.EUICC_SERVICE)
             if (euicc != null && cardId >= 0) {
                 // Default EuiccManager targets the built-in eUICC;
@@ -334,6 +334,12 @@ class PrivilegedBroker : Instrumentation() {
             }
         }
     }
+
+    /** adb am instrument passes -e values as strings; accept both. */
+    private fun Bundle.intArg(key: String): Int =
+        getInt(key, -1).takeIf { it != -1 }
+            ?: getString(key)?.toIntOrNull()
+            ?: -1
 
     private fun unwrap(t: Throwable): Throwable =
         (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t

@@ -4,6 +4,7 @@
 
 ## 0.1.9
 
+- Broker accepts string int arguments (adb am instrument).
 - Profile switch targets the subscription cardId via
   EuiccManager.createForCardId; the default manager is the
   built-in eUICC, not the removable card (switch result 2).
