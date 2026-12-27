@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.4
+
+- Repair section shows broker subscription-list diagnostics
+  when no candidates are found.
+
 ## 0.1.3
 
 - Repair candidates now come from the broker under shell

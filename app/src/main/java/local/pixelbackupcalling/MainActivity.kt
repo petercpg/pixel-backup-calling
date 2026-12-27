@@ -151,6 +151,23 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (candidates.isNotEmpty()) {
                         renderRepairCandidates(repairContainer, candidates)
+                    } else {
+                        // Diagnostic: show what the broker actually
+                        // returned so an empty candidate list is
+                        // debuggable from the screen.
+                        val lines = result.subscriptions
+                        val diag =
+                            if (lines == null) {
+                                "broker: no subscription list" +
+                                    (result.message?.let { " ($it)" } ?: "")
+                            } else {
+                                "broker: ${lines.size} subscriptions\n" +
+                                    lines.joinToString("\n")
+                            }
+                        repairContainer.addView(TextView(this).apply {
+                            text = diag
+                            textSize = 12f
+                        })
                     }
                 }
             }
