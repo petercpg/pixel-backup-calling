@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1
+
 - Fix broker launch failing with NoSuchMethodError on
   IInstrumentationWatcher.Stub (missing HiddenApiBypass exemptions
   in the Application class).
