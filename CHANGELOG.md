@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix broker launch failing with NoSuchMethodError on
+  IInstrumentationWatcher.Stub (missing HiddenApiBypass exemptions
+  in the Application class).
 - Fix status bar / display cutout overlapping the first lines
   (edge-to-edge window insets).
 
