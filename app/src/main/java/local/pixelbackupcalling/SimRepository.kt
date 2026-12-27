@@ -29,6 +29,7 @@ data class StuckSubscription(
     val subId: Int,
     val simSlotIndex: Int,
     val displayName: String,
+    val cardId: Int = -1,
 )
 
 object SimRepository {

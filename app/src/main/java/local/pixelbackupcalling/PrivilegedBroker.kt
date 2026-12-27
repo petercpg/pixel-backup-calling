@@ -176,7 +176,7 @@ class PrivilegedBroker : Instrumentation() {
      * only sees active subscriptions, so a disabled removable-eUICC
      * profile is invisible to the UI process (field test 2026-12-27:
      * repair candidates always empty). Lines are
-     * subId|simSlotIndex|onlyNonTerrestrial|uiccEnabled|displayName.
+     * subId|cardId|simSlotIndex|onlyNonTerrestrial|uiccEnabled|displayName.
      * No ICCID/IMSI/number is included.
      */
     private fun listSubscriptions(): Array<String> =
@@ -201,8 +201,15 @@ class PrivilegedBroker : Instrumentation() {
                     (info.displayName?.toString()?.takeIf { it.isNotBlank() }
                         ?: info.carrierName?.toString().orEmpty())
                         .replace("|", " ")
+                val cardId =
+                    runCatching {
+                        info.javaClass.getDeclaredMethod("getCardId")
+                            .apply { isAccessible = true }
+                            .invoke(info) as? Int
+                    }.getOrNull() ?: -1
                 listOf(
                     info.subscriptionId.toString(),
+                    cardId.toString(),
                     info.simSlotIndex.toString(),
                     if (onlyNtn) "1" else "0",
                     when (uiccEnabled) {
@@ -231,7 +238,18 @@ class PrivilegedBroker : Instrumentation() {
             // SIM stayed invisible in Settings. Also ask the eUICC
             // to switch to (enable) the subscription. Result arrives
             // asynchronously via broadcast to the app.
-            val euicc = context.getSystemService(Context.EUICC_SERVICE)
+            val cardId = arguments.getInt(BUNDLE_CARD_ID, -1)
+            var euicc = context.getSystemService(Context.EUICC_SERVICE)
+            if (euicc != null && cardId >= 0) {
+                // Default EuiccManager targets the built-in eUICC;
+                // a removable card is a different cardId (field
+                // test: switch result 2 on the wrong card).
+                euicc = runCatching {
+                    euicc.javaClass
+                        .getMethod("createForCardId", Int::class.javaPrimitiveType)
+                        .invoke(euicc, cardId)
+                }.getOrNull() ?: euicc
+            }
             if (euicc != null) {
                 val callback = PendingIntent.getBroadcast(
                     context,
@@ -332,6 +350,7 @@ class PrivilegedBroker : Instrumentation() {
             "local.pixelbackupcalling.SWITCH_RESULT"
 
         const val BUNDLE_SELECT_SIM_ID = "select_sim_id"
+        const val BUNDLE_CARD_ID = "card_id"
         const val BUNDLE_SET_CROSS_SIM_CALLING = "set_cross_sim_calling"
         const val BUNDLE_RESULT = "result"
         const val BUNDLE_CROSS_SIM_RESULT = "cross_sim_result"
@@ -352,10 +371,14 @@ class PrivilegedBroker : Instrumentation() {
                 putString(BUNDLE_ACTION, ACTION_LIST_SUBSCRIPTIONS)
             }
 
-        fun buildRepairBundle(subId: Int): Bundle =
+        fun buildRepairBundle(
+            subId: Int,
+            cardId: Int,
+        ): Bundle =
             Bundle().apply {
                 putString(BUNDLE_ACTION, ACTION_REPAIR_DISABLED_CARD)
                 putInt(BUNDLE_SELECT_SIM_ID, subId)
+                putInt(BUNDLE_CARD_ID, cardId)
             }
     }
 }

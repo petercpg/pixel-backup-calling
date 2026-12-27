@@ -54,9 +54,14 @@ object BrokerClient {
     fun repairDisabledCard(
         context: Context,
         subId: Int,
+        cardId: Int,
         callback: (BrokerResult) -> Unit,
     ) {
-        runBroker(context, PrivilegedBroker.buildRepairBundle(subId), callback)
+        runBroker(
+            context,
+            PrivilegedBroker.buildRepairBundle(subId, cardId),
+            callback,
+        )
     }
 
     /** Lists all subscriptions via the broker; callback on a background thread. */

@@ -255,14 +255,15 @@ class MainActivity : Activity() {
 
     /** Parses subId|slot|onlyNtn|uiccEnabled|name from the broker. */
     private fun parseCandidate(line: String): StuckSubscription? {
-        val parts = line.split("|", limit = 5)
-        if (parts.size < 5) return null
+        val parts = line.split("|", limit = 6)
+        if (parts.size < 6) return null
         val subId = parts[0].toIntOrNull() ?: return null
-        val slot = parts[1].toIntOrNull() ?: return null
-        val onlyNtn = parts[2] == "1"
-        val uiccEnabled = parts[3]
+        val cardId = parts[1].toIntOrNull() ?: -1
+        val slot = parts[2].toIntOrNull() ?: return null
+        val onlyNtn = parts[3] == "1"
+        val uiccEnabled = parts[4]
         if (uiccEnabled != "0" && !(slot < 0 && !onlyNtn)) return null
-        return StuckSubscription(subId, slot, parts[4])
+        return StuckSubscription(subId, slot, parts[5], cardId)
     }
 
     private fun addRepairRow(
@@ -316,7 +317,7 @@ class MainActivity : Activity() {
             return
         }
         showResult(getString(R.string.result_applying))
-        BrokerClient.repairDisabledCard(this, sub.subId) { result ->
+        BrokerClient.repairDisabledCard(this, sub.subId, sub.cardId) { result ->
             runOnUiThread {
                 showResult(
                     if (result.isConfigApplied) {
