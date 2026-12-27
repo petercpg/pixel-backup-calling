@@ -19,9 +19,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
+    private lateinit var scrollView: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var resultView: TextView
     private var suppressToggleEvents = false
@@ -46,8 +48,7 @@ class MainActivity : Activity() {
         }
         // Target SDK 37 enforces edge-to-edge; without insets the
         // status bar / display cutout covers the first lines.
-        setContentView(
-            ScrollView(this).apply {
+        scrollView = ScrollView(this).apply {
                 addView(content)
                 setOnApplyWindowInsetsListener { view, insets ->
                     val bars =
@@ -58,8 +59,8 @@ class MainActivity : Activity() {
                     view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                     insets
                 }
-            },
-        )
+            }
+        setContentView(scrollView)
     }
 
     override fun onResume() {
@@ -84,6 +85,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        val savedScrollY = if (::scrollView.isInitialized) scrollView.scrollY else 0
         content.removeAllViews()
         suppressToggleEvents = true
 
@@ -178,6 +180,9 @@ class MainActivity : Activity() {
         }
         content.addView(resultView)
         suppressToggleEvents = false
+        // Rebuilding the view tree must not yank the scroll position
+        // (repair button is near the bottom).
+        scrollView.post { scrollView.scrollTo(0, savedScrollY) }
     }
 
     private fun addSimRow(sim: SimInfo) {
@@ -301,6 +306,7 @@ class MainActivity : Activity() {
 
     private fun showResult(text: String) {
         resultView.text = text
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
     private fun onOff(value: Boolean): String =

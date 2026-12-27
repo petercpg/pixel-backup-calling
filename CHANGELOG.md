@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.7
+
+- Preserve scroll position across refresh; show results as a
+  toast too (repair result was off-screen at the bottom).
+
 ## 0.1.6
 
 - Repair candidates: slot<0 and not satellite-only.
