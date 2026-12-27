@@ -4,9 +4,9 @@
 # built-in Kotlin, so no kotlin-android plugin (it fails the build),
 # so the broker code compiles against the same toolchain it was
 # type-checked with.
-agp = "9.3.1"
+agp = "9.5.3"
 shizuku = "13.1.5"
-hiddenapibypass = "6.1"
+hiddenapibypass = "6.2"
 junit = "4.13.2"
 
 [libraries]
